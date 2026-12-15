@@ -89,6 +89,8 @@ small{color:var(--mute);font-size:13px}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .chk{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;color:var(--ink)}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
+#offScr{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;cursor:pointer}
+#offScr[hidden]{display:none}#offScr b{font-size:24px}#offScr span{color:var(--mute)}
 #tv{display:none;position:absolute;left:0;top:0;z-index:1;background:#000}
 body.live.topv #tv{display:block}
 #pip{display:none;width:96px;height:auto;border-radius:8px;border:2px solid #4cc38a;flex:none}
@@ -136,9 +138,11 @@ body.topv #hud figure{display:none}
           <button class="btn" id="hW" aria-pressed="true">수구 흰 공</button>
           <button class="btn" id="hY" aria-pressed="false">수구 노란 공</button>
           <button class="btn" id="hNext">다른 추천</button>
+          <button class="btn" id="hOff" style="margin-left:auto;background:#5a1f22;border-color:#8a2c31">끄기</button>
         </div>
       </div>
     </div>
+    <div id="offScr" role="button" tabindex="0" hidden><b>당구냥이를 껐습니다</b><span>카메라가 꺼졌습니다. 다시 켜려면 화면을 누르세요.</span></div>
     <input type="file" id="photo" accept="image/*" capture="environment">
     <video id="vid" playsinline muted></video>
     <div id="guide"><h2>안내를 준비하는 중</h2><div class="gl" id="gl"></div></div>
@@ -910,6 +914,15 @@ function flip(){
   const r=[q[1],q[2],q[3],q[0]];if(CAMS.manual)S.corners=r;else CAMS.ac=r;
   lastSolved=null;detect(true);
 }
+// off: stop the camera and leave full screen; close the app window where the phone allows it, else show a black "off" screen
+$('hOff').onclick=e=>{
+  e.stopPropagation();
+  clearTimeout(asT);solveTok++;solving=false;picks=[];renderPicks();
+  stopLive();document.body.classList.remove('topv');$('offScr').hidden=false;
+  try{window.close()}catch(_){}
+};
+const wake=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;$('offScr').hidden=true;startLive()};
+$('offScr').addEventListener('click',wake);$('offScr').addEventListener('keydown',wake);
 $('hW').onclick=()=>$('cw').click();$('hY').onclick=()=>$('cy').click();
 $('hNext').onclick=()=>{
   // look at the table again: if the balls have moved (a shot was played) plan afresh, otherwise show the other shot
@@ -1011,7 +1024,7 @@ if('serviceWorker' in navigator&&isSecureContext&&/^https?:$/.test(location.prot
 if(navigator.mediaDevices?.getUserMedia&&isSecureContext){
   document.body.classList.add('boot');
   startLive().then(()=>document.body.classList.remove('boot'));
-  addEventListener('pointerup',()=>{if(CAMS.live)goFull()},true);
+  addEventListener('pointerup',e=>{if(CAMS.live&&e.target.id!=='hOff')goFull()},true);
 }
 function start(data){
   let saved=data&&data.S?data.S:null;
