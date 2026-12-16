@@ -95,16 +95,17 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 body.live #fab{display:flex}
 #fab .btn{min-height:40px;padding:0 12px;font-size:14px;background:rgba(10,16,22,.85)}
 body.live #camMsg{right:118px}
-#fab{width:96px}#fab>.btn{width:100%;padding:0 6px}
-#mini{display:flex;flex-direction:column;gap:6px}
-.mT{background:rgba(10,16,22,.85);border:2px solid #4cc38a;border-radius:10px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
-.mT+.mT{border-color:var(--acc)}.mT.win{background:rgba(31,58,44,.92)}
-.mT b{font-size:12px;color:var(--mute);font-weight:500}
-.mT .n{font-size:26px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
-.mT .r{display:flex;gap:4px;width:100%}
-.mT button{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#1f2d3b;color:var(--ink);font:700 14px "Noto Sans KR",sans-serif;cursor:pointer}
-.mT .p{flex:1;background:var(--acc);color:#1b1500;border-color:var(--acc);font-size:16px}
-.mT .m{width:32px;flex:none}
+#fab{width:128px}#fab>.btn{width:100%;padding:0 6px;min-height:44px;font-size:15px}
+#mini{display:flex;flex-direction:column;gap:8px}
+.mT{background:rgba(10,16,22,.6);border:2px solid #4cc38a;border-radius:12px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.mT+.mT{border-color:var(--acc)}.mT.win{background:rgba(31,58,44,.94)}
+.mT b{font-size:14px;color:var(--mute);font-weight:500}
+.mT .n{font-size:36px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.mT .r{display:flex;gap:6px;width:100%}
+.mT button{min-height:52px;border-radius:10px;border:1px solid var(--line);background:#1f2d3b;color:var(--ink);font:700 18px "Noto Sans KR",sans-serif;cursor:pointer;touch-action:manipulation}
+.mT .p{flex:1;background:var(--acc);color:#1b1500;border-color:var(--acc);font-size:22px}
+.mT .m{width:42px;flex:none}
+body.live #camMsg{right:150px}
 #score{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
 #score[hidden]{display:none}
 #scTeams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -526,6 +527,14 @@ function guide(){
   $('hudSub').textContent=(res.out.ok?'':'예상: '+res.out.m.split(' · ')[1]+' · ')+topTxt(S.top)+' · 힘 '+Math.round(S.pow*100)+'% · 첫 쿠션 '+diaTxt(res.firstC);
   $('hW').setAttribute('aria-pressed',S.cue==='w');$('hY').setAttribute('aria-pressed',S.cue==='y');
   $('hud').classList.toggle('nopic',!res.firstB);
+  // live, no photo yet: tell the player what the camera is doing
+  if(CAMS.live&&!CAMS.snap&&!picks.some(p=>p.on)){
+    hm.className='ok';hm.textContent='당구대와 공을 찾는 중…';
+    $('hudSub').textContent='폰을 잠깐 멈춰 주세요. 공이 다 보이면 사진처럼 멈추고 길과 두께를 보여 줍니다.';
+    $('hud').classList.add('nopic');
+  }
+  else if(CAMS.live&&solving){hm.className='ok';hm.textContent='길 찾는 중…';$('hudSub').textContent='';$('hud').classList.add('nopic')}
+  else if(CAMS.live&&picks.length>1&&picks.some(p=>p.on)){const i=picks.findIndex(p=>p.on);$('hudSub').textContent='추천 '+(i+1)+'/'+picks.length+' · '+$('hudSub').textContent}
   const empty=CAMS.live&&!CAMS.H;
   if($('hud').classList.contains('empty')!==empty){$('hud').classList.toggle('empty',empty);requestAnimationFrame(sizeCam)}
   if(empty){hm.className='no';hm.textContent='당구대를 비춰 주세요';$('hudSub').textContent='천(파란 면) 전체가 화면에 들어오면 수구와 맞힐 공을 표시합니다.'}
@@ -669,16 +678,27 @@ function solve(fast){
       out.push({safe:need===1,ang,pow:c.pow,side:c.side,top:c.top,w:best.length*0.25,th:thickTxt(r.thick),dia:diaTxt(r.firstC),fb:r.firstB,tgt:NAME[r.firstB]+' '+(r.hitSide<0?'왼쪽':'오른쪽')});
     }
     out.sort((a,b)=>b.w-a.w);
-    // keep two: the safest shot, and a clearly different way (other first ball, or 10°+ apart)
+    // keep up to four clearly different ways, safest first (other first ball, or 10°+ apart); 다른 추천 steps through them one at a time
     if(out.length>1){
-      const alt=out.slice(1).find(o=>o.fb!==out[0].fb||Math.abs(((degOf(o.ang)-degOf(out[0].ang)+540)%360)-180)>=10)||out[1];
-      out.splice(0,out.length,out[0],alt);
+      const keep=[out[0]];
+      for(const o of out.slice(1)){if(keep.length>=4)break;if(keep.every(k=>o.fb!==k.fb||Math.abs(((degOf(o.ang)-degOf(k.ang)+540)%360)-180)>=10))keep.push(o)}
+      out.splice(0,out.length,...keep);
     }
     solving=false;$('bar').style.visibility='hidden';
     if(key!==S.mode+S.cue)return;
     picks=out.length?out:[{none:1}];
     if(CAMS.live)CAMS.fixed=true;
-    if(out.length){out[0].on=true;Object.assign(S,{ang:out[0].ang,pow:out[0].pow,side:out[0].side,top:out[0].top})}
+    if(out.length){
+      // live: after 다른 추천 on the same layout, show the best way not shown yet (back to the best after the last)
+      let pi=0;
+      if(CAMS.live){
+        const sh=CAMS.shown||(CAMS.shown=[]),same=(o,s)=>s.key===key&&o.fb===s.fb&&Math.abs(((degOf(o.ang)-degOf(s.ang)+540)%360)-180)<10;
+        pi=out.findIndex(o=>!sh.some(s=>same(o,s)));
+        if(pi<0){sh.length=0;pi=0}
+        sh.push({key,fb:out[pi].fb,ang:out[pi].ang});
+      }
+      const p=out[pi];p.on=true;Object.assign(S,{ang:p.ang,pow:p.pow,side:p.side,top:p.top});
+    }
     renderPicks();update();
   };
   setTimeout(chunk,0);
@@ -807,7 +827,8 @@ function drawCam(){
     c.forEach((p,i)=>i?kx.lineTo(p[0]*w,p[1]*h):kx.moveTo(p[0]*w,p[1]*h));if(c.length===4)kx.closePath();kx.stroke();
   }
   if(CAMS.manual)c.forEach((p,i)=>{kx.fillStyle='#f3c623';kx.beginPath();kx.arc(p[0]*w,p[1]*h,13,0,7);kx.fill();kx.fillStyle='#1b1500';kx.font='700 14px "Noto Sans KR",sans-serif';kx.textAlign='center';kx.textBaseline='middle';kx.fillText(i+1,p[0]*w,p[1]*h+1)});
-  if(!CAMS.H||!res)return;
+  // live camera: never draw lines on the moving picture (they only appear on the frozen photo)
+  if(!CAMS.H||!res||CAMS.live)return;
   const f=(x,y)=>{const q=hp(CAMS.H,x,y);return[q[0]*k,q[1]*k]};
   const rad=(x,y)=>{const a=f(x,y),b=f(x+R,y),e=f(x,y+R);return Math.max(5,(Math.hypot(b[0]-a[0],b[1]-a[1])+Math.hypot(e[0]-a[0],e[1]-a[1]))/2)};
   const bs=balls(),cue=bs[0];
@@ -863,7 +884,9 @@ function clockTxt(side,top){
   let h=Math.atan2(side,top)/(2*Math.PI)*12;h=((Math.round(h*2)/2)+12)%12;
   return(Math.floor(h)||12)+'시'+(h%1?' 반':'')+' · '+Math.max(1,Math.round(m*4))+'팁';
 }
-const topOn=()=>CAMS.live&&!!CAMS.H&&!!res&&!!res.firstB&&picks.some(p=>p.on);
+const planOn=()=>!!res&&!!res.firstB&&picks.some(p=>p.on);
+// the still picture shows once the photo is taken (even while the line is being worked out)
+const topOn=()=>CAMS.live&&(!!CAMS.snap||(!!CAMS.H&&planOn()));
 function drawTop(){
   const on=topOn(),was=document.body.classList.contains('topv');
   document.body.classList.toggle('topv',on);
@@ -872,62 +895,97 @@ function drawTop(){
   const box=$('camBox'),bw=box.clientWidth,bh=Math.max(150,box.clientHeight-$('hud').offsetHeight);
   const dpr=Math.min(2,window.devicePixelRatio||1);
   if(tv.width!==Math.round(bw*dpr)||tv.height!==Math.round(bh*dpr)){tv.width=Math.round(bw*dpr);tv.height=Math.round(bh*dpr);tv.style.width=bw+'px';tv.style.height=bh+'px'}
-  const TW=W+2*RAIL,TH=H+2*RAIL,port=bh>=bw;
-  // long side along the screen; the end of the table nearest the player goes at the bottom (decided once per recommendation)
-  const key=picks.find(p=>p.on);
-  if(tvKey!==key||tvRot===null){
-    const near=(a,b)=>hp(CAMS.H,a[0],a[1])[1]>hp(CAMS.H,b[0],b[1])[1];
-    tvRot=port?(near([0,H/2],[W,H/2])?90:270):(near([W/2,H],[W/2,0])?0:180);tvKey=key;
-  }
-  const rot=tvRot,vw=port?TH:TW,vh=port?TW:TH,pad=6,s=Math.min((bw-2*pad)/vw,(bh-2*pad)/vh),ox=(bw-vw*s)/2,oy=(bh-vh*s)/2;
-  const T=(x,y)=>{const a=x+RAIL,b=y+RAIL;const[u,v]=rot===0?[a,b]:rot===180?[TW-a,TH-b]:rot===90?[b,TW-a]:[TH-b,a];return[ox+u*s,oy+v*s]};
-  const o=T(0,0),ax=T(1,0),ay=T(0,1),px=1/s,g=tg;
+  const g=tg,bs=balls(),cue=bs[0];
   g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#000';g.fillRect(0,0,bw,bh);
-  g.save();g.setTransform(dpr*(ax[0]-o[0]),dpr*(ax[1]-o[1]),dpr*(ay[0]-o[0]),dpr*(ay[1]-o[1]),dpr*o[0],dpr*o[1]);
-  // table (in mm)
-  g.fillStyle='#6a5a4c';g.beginPath();g.roundRect(-RAIL,-RAIL,TW,TH,50);g.fill();
-  g.fillStyle='#1d8fd3';g.fillRect(-42,-42,W+84,H+84);
-  g.fillStyle='#29a2e3';g.fillRect(0,0,W,H);
-  g.fillStyle='#f2efe6';const dr=Math.max(9,2.2*px);
-  for(let i=1;i<8;i++)[-RAIL*0.55,H+RAIL*0.55].forEach(y=>{g.beginPath();g.arc(i/8*W,y,dr,0,7);g.fill()});
-  for(let i=1;i<4;i++)[-RAIL*0.55,W+RAIL*0.55].forEach(x=>{g.beginPath();g.arc(x,i/4*H,dr,0,7);g.fill()});
-  const bs=balls(),cue=bs[0];
+  let T,rad;
+  if(CAMS.snap){
+    // the photo taken the moment the table and balls were recognised, zoomed to the table
+    const H0=CAMS.snapH,ks=CAMS.snap.width/CAMS.sw,cs=[[-RAIL,-RAIL],[W+RAIL,-RAIL],[W+RAIL,H+RAIL],[-RAIL,H+RAIL]].map(p=>hp(H0,p[0],p[1]));
+    const x0=Math.max(0,Math.min(...cs.map(p=>p[0]))),x1=Math.min(CAMS.sw,Math.max(...cs.map(p=>p[0]))),y0=Math.max(0,Math.min(...cs.map(p=>p[1]))),y1=Math.min(CAMS.sh,Math.max(...cs.map(p=>p[1])));
+    const iw=x1-x0,ih=y1-y0;
+    // a wide table on an upright screen: turn the photo a quarter turn so the table fills the screen (the player's side on the left)
+    if((bh>bw)!==(ih>iw)){
+      const k=Math.min(bw/ih,bh/iw),ox=(bw-ih*k)/2,oy=(bh-iw*k)/2;
+      g.save();g.translate(ox+y1*k,oy-x0*k);g.rotate(Math.PI/2);g.drawImage(CAMS.snap,0,0,CAMS.sw*k,CAMS.sh*k);g.restore();
+      T=(x,y)=>{const q=hp(H0,x,y);return[ox+(y1-q[1])*k,oy+(q[0]-x0)*k]};
+    }else{
+      const k=Math.min(bw/iw,bh/ih),ox=(bw-iw*k)/2-x0*k,oy=(bh-ih*k)/2-y0*k;
+      g.drawImage(CAMS.snap,ox,oy,CAMS.sw*k,CAMS.sh*k);
+      T=(x,y)=>{const q=hp(H0,x,y);return[ox+q[0]*k,oy+q[1]*k]};
+    }
+  }else{
+    // no photo: a drawn table seen from above, long side along the screen, the player's end at the bottom
+    const TW=W+2*RAIL,TH=H+2*RAIL,port=bh>=bw,key=picks.find(p=>p.on);
+    if(tvKey!==key||tvRot===null){
+      const near=(a,b)=>hp(CAMS.H,a[0],a[1])[1]>hp(CAMS.H,b[0],b[1])[1];
+      tvRot=port?(near([0,H/2],[W,H/2])?90:270):(near([W/2,H],[W/2,0])?0:180);tvKey=key;
+    }
+    const rot=tvRot,vw=port?TH:TW,vh=port?TW:TH,pad=6,s=Math.min((bw-2*pad)/vw,(bh-2*pad)/vh),ox=(bw-vw*s)/2,oy=(bh-vh*s)/2;
+    T=(x,y)=>{const a=x+RAIL,b=y+RAIL;const[u,v]=rot===0?[a,b]:rot===180?[TW-a,TH-b]:rot===90?[b,TW-a]:[TH-b,a];return[ox+u*s,oy+v*s]};
+    const o=T(0,0),ax=T(1,0),ay=T(0,1),px=1/s;
+    g.save();g.setTransform(dpr*(ax[0]-o[0]),dpr*(ax[1]-o[1]),dpr*(ay[0]-o[0]),dpr*(ay[1]-o[1]),dpr*o[0],dpr*o[1]);
+    g.fillStyle='#6a5a4c';g.beginPath();g.roundRect(-RAIL,-RAIL,TW,TH,50);g.fill();
+    g.fillStyle='#1d8fd3';g.fillRect(-42,-42,W+84,H+84);
+    g.fillStyle='#29a2e3';g.fillRect(0,0,W,H);
+    g.fillStyle='#f2efe6';const dr=Math.max(9,2.2*px);
+    for(let i=1;i<8;i++)[-RAIL*0.55,H+RAIL*0.55].forEach(y=>{g.beginPath();g.arc(i/8*W,y,dr,0,7);g.fill()});
+    for(let i=1;i<4;i++)[-RAIL*0.55,W+RAIL*0.55].forEach(x=>{g.beginPath();g.arc(x,i/4*H,dr,0,7);g.fill()});
+    const RB=R*1.15;
+    bs.forEach(b=>{
+      const gr=g.createRadialGradient(b.x-RB*0.35,b.y-RB*0.4,RB*0.1,b.x,b.y,RB);
+      gr.addColorStop(0,'#fff');gr.addColorStop(0.3,COL[b.c]);gr.addColorStop(1,b.c==='w'?'#9d998c':b.c==='y'?'#a87d06':'#7d0f13');
+      g.fillStyle=gr;g.beginPath();g.arc(b.x,b.y,RB,0,7);g.fill();
+    });
+    g.restore();
+  }
+  if(!planOn()){
+    // photo only: the line is still being worked out, or this layout has no shot
+    const t=solving?'길 찾는 중…':'추천 샷이 없습니다 · 다른 추천을 누르면 다시 찾습니다';
+    g.font='700 17px "Noto Sans KR",sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const w=Math.min(bw-20,g.measureText(t).width+28);g.fillStyle='rgba(10,16,22,.88)';g.beginPath();g.roundRect((bw-w)/2,bh/2-22,w,44,12);g.fill();
+    g.fillStyle=solving?'#fff':'#ff9a9d';g.fillText(t,bw/2,bh/2+1,w-16);
+    return;
+  }
+  // a ball's radius on screen at a table point
+  rad=(x,y)=>{const a=T(x,y),b=T(x+R,y),e=T(x,y+R);return(Math.hypot(b[0]-a[0],b[1]-a[1])+Math.hypot(e[0]-a[0],e[1]-a[1]))/2};
   let ti=1,bd=1e9;bs.forEach((b,i)=>{if(!i)return;const t=Math.hypot(b.x-res.ghost.x,b.y-res.ghost.y);if(t<bd){bd=t;ti=i}});
   const tb=bs[ti];
-  // the one line: the cue ball's path only
+  // the one line: the cue ball's path only, ending where it scores
   const path=res.out.ok&&res.cut?res.paths[0].slice(0,res.cut):res.paths[0];
+  const sp=path.map(p=>T(p[0],p[1]));
   g.lineJoin='round';g.lineCap='round';
-  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=6*px;g.beginPath();path.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
-  g.strokeStyle='#fff';g.lineWidth=3*px;g.stroke();
-  // ghost ball where the cue ball meets the target
-  g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.6*px;g.setLineDash([4*px,3*px]);g.beginPath();g.arc(res.ghost.x,res.ghost.y,R,0,7);g.stroke();g.setLineDash([]);
+  g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=7;g.beginPath();sp.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+  g.strokeStyle='#fff';g.lineWidth=3.5;g.stroke();
+  // ghost ball where the cue ball meets the target, and the contact point
+  const gp=T(res.ghost.x,res.ghost.y);
+  g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.arc(gp[0],gp[1],Math.max(4,rad(res.ghost.x,res.ghost.y)),0,7);g.stroke();g.setLineDash([]);
   // rings: cue ball green, target yellow
-  const RB=R*1.15;
-  g.strokeStyle='#4cc38a';g.lineWidth=3*px;g.beginPath();g.arc(cue.x,cue.y,RB+9*px,0,7);g.stroke();
-  g.strokeStyle='#ffd84d';g.setLineDash([5*px,4*px]);g.beginPath();g.arc(tb.x,tb.y,RB+9*px,0,7);g.stroke();g.setLineDash([]);
-  bs.forEach(b=>{
-    const gr=g.createRadialGradient(b.x-RB*0.35,b.y-RB*0.4,RB*0.1,b.x,b.y,RB);
-    gr.addColorStop(0,'#fff');gr.addColorStop(0.3,COL[b.c]);gr.addColorStop(1,b.c==='w'?'#9d998c':b.c==='y'?'#a87d06':'#7d0f13');
-    g.fillStyle=gr;g.beginPath();g.arc(b.x,b.y,RB,0,7);g.fill();
-  });
-  // contact point on the target
-  const cp=[(res.ghost.x+tb.x)/2,(res.ghost.y+tb.y)/2];
-  g.fillStyle='#ff3b3b';g.strokeStyle='#fff';g.lineWidth=1.5*px;g.beginPath();g.arc(cp[0],cp[1],4*px,0,7);g.fill();g.stroke();
-  g.restore();
+  const cpos=T(cue.x,cue.y),tpos=T(tb.x,tb.y);
+  g.strokeStyle='#4cc38a';g.lineWidth=3.5;g.beginPath();g.arc(cpos[0],cpos[1],Math.max(14,rad(cue.x,cue.y)*1.15+9),0,7);g.stroke();
+  g.strokeStyle='#ffd84d';g.setLineDash([6,4]);g.beginPath();g.arc(tpos[0],tpos[1],Math.max(14,rad(tb.x,tb.y)*1.15+9),0,7);g.stroke();g.setLineDash([]);
+  const cp=T((res.ghost.x+tb.x)/2,(res.ghost.y+tb.y)/2);
+  g.fillStyle='#ff3b3b';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(cp[0],cp[1],4,0,7);g.fill();g.stroke();
   // screen-space overlays (text stays upright)
-  const samp=[];for(let i=1;i<path.length;i++){const a=T(...path[i-1]),b=T(...path[i]),n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/12));for(let k=0;k<=n;k++)samp.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+  const samp=[];for(let i=1;i<sp.length;i++){const a=sp[i-1],b=sp[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/12));for(let k=0;k<=n;k++)samp.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
   const bpts=bs.map(b=>T(b.x,b.y));
-  const tl=T(0,0),br=T(W,H),tx0=Math.min(tl[0],br[0]),tx1=Math.max(tl[0],br[0]),ty0=Math.min(tl[1],br[1]),ty1=Math.max(tl[1],br[1]);
+  const tcs=[[0,0],[W,0],[W,H],[0,H]].map(p=>T(p[0],p[1]));
+  const tx0=Math.max(0,Math.min(...tcs.map(p=>p[0]))),tx1=Math.min(bw,Math.max(...tcs.map(p=>p[0]))),ty0=Math.max(0,Math.min(...tcs.map(p=>p[1]))),ty1=Math.min(bh,Math.max(...tcs.map(p=>p[1])));
   // keep the pictures clear of the buttons and scoreboard on the right
   const fb=$('fab').getBoundingClientRect(),tb0=tv.getBoundingClientRect(),fx=fb.left-tb0.left-6,fy=fb.top-tb0.top-6,fw=fb.width+12,fh=fb.height+12;
-  const busy=(x,y,w,h)=>(fb.width&&x<fx+fw&&x+w>fx&&y<fy+fh&&y+h>fy?1e3:0)+samp.filter(p=>p[0]>x-8&&p[0]<x+w+8&&p[1]>y-8&&p[1]<y+h+8).length+bpts.filter(p=>p[0]>x-24&&p[0]<x+w+24&&p[1]>y-24&&p[1]<y+h+24).length*40;
+  const busy=(x,y,w,h)=>(fb.width&&x<fx+fw&&x+w>fx&&y<fy+fh&&y+h>fy?1e3:0)+samp.filter(p=>p[0]>x-8&&p[0]<x+w+8&&p[1]>y-8&&p[1]<y+h+8).length+bpts.filter(p=>p[0]>x-30&&p[0]<x+w+30&&p[1]>y-30&&p[1]<y+h+30).length*400;
   const fs=Math.max(12,Math.min(18,bw/26));
   const tag=(t,x,y,col,f)=>{g.font=`700 ${f}px "Noto Sans KR",sans-serif`;g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+f*0.9;g.fillStyle='rgba(10,16,22,.85)';g.beginPath();g.roundRect(x-w/2,y-f*0.75,w,f*1.5,f*0.45);g.fill();g.fillStyle=col;g.fillText(t,x,y+1)};
   // cushion order numbers
   res.ev.filter(e=>e.t==='c').forEach(e=>{const p=T(e.x,e.y),r=fs*0.55;g.fillStyle=e.n>=3&&S.mode==='3c'?'#f3c623':'#fff';g.beginPath();g.arc(p[0],p[1],r,0,7);g.fill();g.fillStyle='#11263f';g.font=`700 ${r*1.3}px "Noto Sans KR",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(e.n,p[0],p[1]+1)});
   // where to strike the cue ball: clock dial, placed where the table is emptiest
-  const dw=Math.min(200,(tx1-tx0)*0.5),dh=dw*1.08;
-  const cands=[[0.5,0.72],[0.5,0.28],[0.27,0.75],[0.73,0.75],[0.27,0.25],[0.73,0.25],[0.5,0.5]].map(([fx,fy])=>[tx0+(tx1-tx0)*fx-dw/2,ty0+(ty1-ty0)*fy-dh/2]);
+  const dw=Math.max(130,Math.min(200,(tx1-tx0)*0.45)),dh=dw*1.08;
+  // empty screen beside the picture first, then the emptiest part of the table
+  const cands=[];
+  if(bh-ty1>=dh+12)cands.push([(bw-dw)/2,ty1+(bh-ty1-dh)/2]);
+  if(ty0>=dh+12)cands.push([(bw-dw)/2,(ty0-dh)/2]);
+  if(tx0>=dw+12)cands.push([(tx0-dw)/2,(bh-dh)/2]);
+  [0.5,0.27,0.73].forEach(fx=>[0.72,0.28,0.5,0.12,0.88,0.38,0.62].forEach(fy=>{
+    const x=Math.max(4,Math.min(bw-dw-4,tx0+(tx1-tx0)*fx-dw/2)),y=Math.max(4,Math.min(bh-dh-4,ty0+(ty1-ty0)*fy-dh/2));cands.push([x,y])}));
   let dbest=cands[0],dsc=1e9;cands.forEach(c=>{const v=busy(c[0],c[1],dw,dh);if(v<dsc){dsc=v;dbest=c}});
   const[dx,dy]=dbest;
   g.fillStyle='rgba(0,0,0,.9)';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.roundRect(dx,dy,dw,dh,dw*0.06);g.fill();g.stroke();
@@ -982,6 +1040,7 @@ async function startLive(){
     vid.srcObject=st;await vid.play();
     CAMS.live=true;CAMS.manual=false;document.body.classList.add('live');
     solveTok++;solving=false;picks=[];renderPicks();
+    CAMS.snap=null;CAMS.snapH=null;CAMS.buf=null;CAMS.lastPos=null;CAMS.prevPos=null;CAMS.shown=[];
     setSource(vid,vid.videoWidth,vid.videoHeight);camLoop();
   }catch(e){
     document.body.classList.remove('boot');
@@ -990,7 +1049,7 @@ async function startLive(){
   }
 }
 function stopLive(){
-  CAMS.fixed=false;
+  CAMS.fixed=false;CAMS.snap=null;CAMS.snapH=null;CAMS.buf=null;CAMS.lastPos=null;
   if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   CAMS.live=false;document.body.classList.remove('live');
   if(vid.srcObject){vid.srcObject.getTracks().forEach(t=>t.stop());vid.srcObject=null}
@@ -1149,13 +1208,12 @@ $('score').addEventListener('click',e=>{if(e.target.id==='score')scClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('score').hidden)scClose()});
 $('hW').onclick=()=>$('cw').click();$('hY').onclick=()=>$('cy').click();
 $('hNext').onclick=()=>{
-  // look at the table again: if the balls have moved (a shot was played) plan afresh, otherwise show the other shot
-  if(CAMS.live&&CAMS.H){
-    const before=balls().map(o=>[o.x,o.y]);
-    CAMS.fixed=false;detect(false,true);
-    const after=balls().map(o=>[o.x,o.y]);
-    if(!picks.length||picks[0].none||before.some((p,i)=>Math.hypot(p[0]-after[i][0],p[1]-after[i][1])>80)){picks=[];renderPicks();return solve(true)}
-    CAMS.fixed=true;
+  // live: back to the moving camera; the next steady view becomes a new photo with a way not shown yet
+  if(CAMS.live){
+    CAMS.prevPos=balls().map(o=>[o.x,o.y]);
+    CAMS.snap=null;CAMS.snapH=null;CAMS.lastPos=null;CAMS.fixed=false;
+    clearTimeout(asT);asT=0;solveTok++;solving=false;$('bar').style.visibility='hidden';
+    picks=[];renderPicks();update();return;
   }
   const ok=picks.filter(p=>!p.none);if(!ok.length)return solve(true);
   const i=ok.findIndex(p=>p.on),p=ok[(i+1)%ok.length];
@@ -1197,8 +1255,15 @@ function detect(force,quiet){
   if($('lock').checked&&!force)return;
   // a recommendation is showing: keep balls (and so the line) exactly where they are until "다른 추천"
   if(CAMS.live&&(picks.length||solving)&&!force&&!quiet){camMsg('');return}
+  // live: keep this very frame; if the balls are found and steady it becomes the frozen photo
+  let img=CAMS.src;
+  if(CAMS.live){
+    const ks=Math.min(1,1280/Math.max(CAMS.sw,CAMS.sh));
+    if(!CAMS.buf){CAMS.buf=document.createElement('canvas');CAMS.buf.width=Math.round(CAMS.sw*ks);CAMS.buf.height=Math.round(CAMS.sh*ks)}
+    CAMS.buf.getContext('2d').drawImage(CAMS.src,0,0,CAMS.buf.width,CAMS.buf.height);img=CAMS.buf;
+  }
   const k=Math.min(1,720/CAMS.sw);pc.width=Math.round(CAMS.sw*k);pc.height=Math.round(CAMS.sh*k);
-  px.drawImage(CAMS.src,0,0,pc.width,pc.height);
+  px.drawImage(img,0,0,pc.width,pc.height);
   const im=px.getImageData(0,0,pc.width,pc.height).data,pw=pc.width,ph=pc.height;
   const st=10,gw=Math.floor(W/st),gh=Math.floor(H/st),lab=new Uint8Array(gw*gh);
   for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
@@ -1227,15 +1292,29 @@ function detect(force,quiet){
       const o=mine.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
       mine.splice(mine.indexOf(o),1);
       if(Math.hypot(o.x-p.x,o.y-p.y)<12)continue;
-      const a=CAMS.live&&!force&&!quiet&&Math.hypot(o.x-p.x,o.y-p.y)<150?0.6:1;
-      o.x+=(p.x-o.x)*a;o.y+=(p.y-o.y)*a;
+      o.x=p.x;o.y=p.y;
     }
   };
   put('w',blobs[1],1);put('y',blobs[2],1);put('r',blobs[3],S.mode==='3c'?1:2);
   camMsg(miss.length?'못 찾은 공: '+miss.join(', '):'');
   update();
-  // the recommendation changes only on a button press; the one automatic plan is the first, once every ball is seen
+  if(CAMS.live){
+    // freeze once every ball is seen in two frames in a row at the same place (the phone is held still)
+    if(miss.length){CAMS.lastPos=null;return}
+    const cur=balls().map(o=>[o.x,o.y]),lp=CAMS.lastPos;CAMS.lastPos=cur;
+    if(force||(lp&&lp.every((p,i)=>Math.hypot(p[0]-cur[i][0],p[1]-cur[i][1])<25)))settle();
+    return;
+  }
+  // photo: the recommendation changes only on a button press; the one automatic plan is the first, once every ball is seen
   if(!quiet&&(force||(!picks.length&&!solving&&!miss.length)))autoSolve(!force);
+}
+// the moment of recognition: this frame becomes the photo, then the line is worked out for it
+function settle(){
+  CAMS.snap=CAMS.buf;CAMS.buf=null;CAMS.snapH=CAMS.H.slice();CAMS.lastPos=null;
+  const cur=balls().map(o=>[o.x,o.y]),pv=CAMS.prevPos;CAMS.prevPos=null;
+  // balls moved since the last photo (a shot was played): start the list of shown ways afresh
+  if(!pv||pv.some((p,i)=>Math.hypot(p[0]-cur[i][0],p[1]-cur[i][1])>80))CAMS.shown=[];
+  clearTimeout(asT);asT=0;solve(true);drawTop();
 }
 setInterval(()=>{if(CAMS.live&&!CAMS.frozen)detect()},300);
 addEventListener('resize',()=>sizeCam());
