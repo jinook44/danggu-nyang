@@ -103,8 +103,8 @@ body.live #camMsg{right:118px}
 .mT .n{font-size:36px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
 .mT .r{display:flex;gap:6px;width:100%}
 .mT button{min-height:52px;border-radius:10px;border:1px solid var(--line);background:#1f2d3b;color:var(--ink);font:700 18px "Noto Sans KR",sans-serif;cursor:pointer;touch-action:manipulation}
-.mT .p{flex:1;background:var(--acc);color:#1b1500;border-color:var(--acc);font-size:22px}
-.mT .m{width:42px;flex:none}
+.mT .p,.mT .m{flex:1;font-size:26px;line-height:1}
+.mT .p{background:var(--acc);color:#1b1500;border-color:var(--acc)}
 body.live #camMsg{right:150px}
 #score{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
 #score[hidden]{display:none}
@@ -1152,7 +1152,7 @@ function scMini(){
     const n=document.createElement('div');n.className='n';n.textContent=SC.s[i];n.setAttribute('aria-live','polite');n.setAttribute('aria-label',(i+1)+'팀 '+SC.s[i]+'점');
     const r=document.createElement('div');r.className='r';
     const mi=document.createElement('button');mi.className='m';mi.textContent='−';mi.setAttribute('aria-label',(i+1)+'팀 1점 빼기');
-    const pl=document.createElement('button');pl.className='p';pl.textContent='+1';pl.setAttribute('aria-label',(i+1)+'팀 1점 더하기');
+    const pl=document.createElement('button');pl.className='p';pl.textContent='+';pl.setAttribute('aria-label',(i+1)+'팀 1점 더하기');
     mi.onclick=()=>{SC.s[i]=Math.max(0,SC.s[i]-1);scSave();scRender()};
     pl.onclick=()=>{SC.s[i]++;scSave();scRender()};
     r.append(mi,pl);d.append(b,n,r);M.appendChild(d);
