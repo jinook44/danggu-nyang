@@ -1,6 +1,6 @@
 // 정규 DSM: keeps the app on the phone so it opens without a connection.
 // Pages come from the network when it is there (so updates arrive), from the saved copy when it is not.
-const CACHE = 'dangu-v7';
+const CACHE = 'dangu-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
