@@ -91,6 +91,21 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 #offScr{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;cursor:pointer}
 #offScr[hidden]{display:none}#offScr b{font-size:24px}#offScr span{color:var(--mute)}
+#team{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
+#team[hidden]{display:none}
+.tmBox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;width:min(100%,480px);display:flex;flex-direction:column;gap:10px}
+.tmBox h2{margin:0;font-size:20px}.tmBox h3{margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{display:inline-flex;align-items:center;gap:2px;background:#0f1923;border:1px solid var(--line);border-radius:999px;padding:2px 2px 2px 12px;font-size:15px}
+.chips button{border:0;background:none;color:var(--mute);font-size:18px;min-width:36px;min-height:36px;cursor:pointer;border-radius:999px}
+.tmBox input,.tmBox select{flex:1;min-height:44px;background:#0f1923;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font:15px "Noto Sans KR",sans-serif}
+#tmRes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#tmRes:empty{display:none}
+#tmRes div{background:#0f1923;border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+#tmRes div:first-child{border-color:#4cc38a}#tmRes div:nth-child(2){border-color:var(--acc)}
+#tmRes b{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+#tmRes p{margin:0;font-size:19px;font-weight:700;line-height:1.5}
+#tmRes .msg{grid-column:1/-1;color:#ff9a9d;border-color:var(--red)}
 #tv{display:none;position:absolute;left:0;top:0;z-index:1;background:#000}
 body.live.topv #tv{display:block}
 #pip{display:none;width:96px;height:auto;border-radius:8px;border:2px solid #4cc38a;flex:none}
@@ -138,11 +153,34 @@ body.topv #hud figure{display:none}
           <button class="btn" id="hW" aria-pressed="true">수구 흰 공</button>
           <button class="btn" id="hY" aria-pressed="false">수구 노란 공</button>
           <button class="btn" id="hNext">다른 추천</button>
+          <button class="btn" id="hTeam">팀 뽑기</button>
           <button class="btn" id="hOff" style="margin-left:auto;background:#5a1f22;border-color:#8a2c31">끄기</button>
         </div>
       </div>
     </div>
     <div id="offScr" role="button" tabindex="0" hidden><b>당구냥이를 껐습니다</b><span>카메라가 꺼졌습니다. 다시 켜려면 화면을 누르세요.</span></div>
+    <div id="team" role="dialog" aria-modal="true" aria-labelledby="tmH" hidden>
+      <div class="tmBox">
+        <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+          <h2 id="tmH">팀 랜덤 뽑기</h2>
+          <button class="btn" id="tmClose">닫기</button>
+        </div>
+        <div id="tmRes"></div>
+        <button class="btn pri" id="tmGo" style="width:100%;min-height:54px;font-size:18px">뽑기</button>
+        <h3>선수 <small id="tmCnt"></small></h3>
+        <div id="tmList" class="chips"></div>
+        <div class="row" style="flex-wrap:nowrap;margin-top:8px">
+          <input id="tmName" placeholder="선수 이름" aria-label="추가할 선수 이름" autocomplete="off">
+          <button class="btn" id="tmAdd">추가</button>
+        </div>
+        <h3>같은 팀 금지</h3>
+        <div id="tmBan" class="chips"></div>
+        <div class="row" style="flex-wrap:nowrap;margin-top:8px">
+          <select id="tmB1" aria-label="첫 번째 선수"></select><span>↔</span><select id="tmB2" aria-label="두 번째 선수"></select>
+          <button class="btn" id="tmBanAdd">추가</button>
+        </div>
+      </div>
+    </div>
     <input type="file" id="photo" accept="image/*" capture="environment">
     <video id="vid" playsinline muted></video>
     <div id="guide"><h2>안내를 준비하는 중</h2><div class="gl" id="gl"></div></div>
@@ -923,6 +961,62 @@ $('hOff').onclick=e=>{
 };
 const wake=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;$('offScr').hidden=true;startLive()};
 $('offScr').addEventListener('click',wake);$('offScr').addEventListener('keydown',wake);
+// ---------- team draw: split the players into two teams (sizes differ by at most one), keeping banned pairs apart ----------
+const TM_KEY='dangu-teams';
+let TM={players:['김병호','김규호','이진욱','곽종진','천준영'],bans:[['김병호','이진욱']]};
+try{const t=JSON.parse(localStorage.getItem(TM_KEY)||'null');if(t&&Array.isArray(t.players)&&Array.isArray(t.bans))TM=t}catch(e){}
+const tmSave=()=>{try{localStorage.setItem(TM_KEY,JSON.stringify(TM))}catch(e){}};
+function tmDraw(players,bans){
+  const n=players.length,a=Math.floor(n/2),ok=[];
+  if(n<2)return{err:'선수가 2명 이상이어야 합니다.'};
+  const idx=new Map(players.map((p,i)=>[p,i])),bp=bans.map(([x,y])=>[idx.get(x),idx.get(y)]).filter(([x,y])=>x!=null&&y!=null);
+  // every way to choose the smaller team; a banned pair must sit on opposite sides
+  const rec=(start,pick)=>{
+    if(pick.length===a){const m=new Set(pick);if(bp.every(([x,y])=>m.has(x)!==m.has(y)))ok.push(pick.slice());return}
+    for(let i=start;i<=n-(a-pick.length);i++){pick.push(i);rec(i+1,pick);pick.pop()}
+  };
+  if(n<=20)rec(0,[]);
+  else for(let t=0;t<20000&&!ok.length;t++){const s=[...players.keys()].sort(()=>Math.random()-0.5).slice(0,a),m=new Set(s);if(bp.every(([x,y])=>m.has(x)!==m.has(y)))ok.push(s)}
+  if(!ok.length)return{err:'조건을 모두 지키는 팀 나누기가 없습니다. 같은 팀 금지 조건을 확인해 주세요.'};
+  const r=new Uint32Array(1);crypto.getRandomValues(r);
+  const m=new Set(ok[r[0]%ok.length]);
+  const A=players.filter((p,i)=>m.has(i)),B=players.filter((p,i)=>!m.has(i));
+  return Math.random()<0.5?{t1:A,t2:B}:{t1:B,t2:A};
+}
+function tmRender(){
+  const L=$('tmList');L.textContent='';
+  TM.players.forEach(p=>{const s=document.createElement('span');s.textContent=p;const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label',p+' 빼기');
+    x.onclick=()=>{TM.players=TM.players.filter(q=>q!==p);TM.bans=TM.bans.filter(b=>!b.includes(p));tmSave();tmRender()};s.appendChild(x);L.appendChild(s)});
+  const n=TM.players.length,a=Math.floor(n/2);
+  $('tmCnt').textContent=n+'명 · '+a+' : '+(n-a)+' 로 나눔';
+  const B=$('tmBan');B.textContent='';
+  if(!TM.bans.length){const s=document.createElement('small');s.textContent='없음';B.appendChild(s)}
+  TM.bans.forEach((b,i)=>{const s=document.createElement('span');s.textContent=b[0]+' ↔ '+b[1];const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label',b[0]+', '+b[1]+' 조건 빼기');
+    x.onclick=()=>{TM.bans.splice(i,1);tmSave();tmRender()};s.appendChild(x);B.appendChild(s)});
+  ['tmB1','tmB2'].forEach((id,k)=>{const sel=$(id),v=sel.value;sel.textContent='';TM.players.forEach(p=>{const o=document.createElement('option');o.textContent=p;sel.appendChild(o)});sel.value=TM.players.includes(v)?v:(TM.players[k]||'')});
+}
+function tmShow(r){
+  const R=$('tmRes');R.textContent='';
+  if(r.err){const d=document.createElement('div');d.className='msg';d.textContent=r.err;R.appendChild(d);return}
+  [['1팀',r.t1],['2팀',r.t2]].forEach(([h,a])=>{const d=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p');b.textContent=h+' ('+a.length+'명)';p.innerHTML='';a.forEach((x,i)=>{if(i)p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode(x))});d.appendChild(b);d.appendChild(p);R.appendChild(d)});
+}
+let tmBusy=false;
+$('tmGo').onclick=()=>{
+  if(tmBusy)return;const r=tmDraw(TM.players,TM.bans);
+  if(r.err||matchMedia('(prefers-reduced-motion: reduce)').matches){tmShow(r);$('tmGo').textContent='다시 뽑기';return}
+  // a short shuffle before the result
+  tmBusy=true;let k=0;
+  const spin=setInterval(()=>{const s=[...TM.players].sort(()=>Math.random()-0.5),a=Math.floor(s.length/2);tmShow({t1:s.slice(0,a),t2:s.slice(a)});
+    if(++k>=8){clearInterval(spin);tmShow(r);tmBusy=false;$('tmGo').textContent='다시 뽑기'}},80);
+};
+const tmAddName=()=>{const v=$('tmName').value.trim();if(!v)return;if(TM.players.includes(v)){$('tmName').select();return}TM.players.push(v);$('tmName').value='';tmSave();tmRender()};
+$('tmAdd').onclick=tmAddName;$('tmName').addEventListener('keydown',e=>{if(e.key==='Enter')tmAddName()});
+$('tmBanAdd').onclick=()=>{const a=$('tmB1').value,b=$('tmB2').value;if(!a||!b||a===b)return;if(TM.bans.some(x=>x.includes(a)&&x.includes(b)))return;TM.bans.push([a,b]);tmSave();tmRender()};
+$('hTeam').onclick=()=>{tmRender();$('tmRes').textContent='';$('tmGo').textContent='뽑기';$('team').hidden=false;$('tmGo').focus()};
+const tmClose=()=>{$('team').hidden=true;$('hTeam').focus()};
+$('tmClose').onclick=tmClose;
+$('team').addEventListener('click',e=>{if(e.target.id==='team')tmClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('team').hidden)tmClose()});
 $('hW').onclick=()=>$('cw').click();$('hY').onclick=()=>$('cy').click();
 $('hNext').onclick=()=>{
   // look at the table again: if the balls have moved (a shot was played) plan afresh, otherwise show the other shot
