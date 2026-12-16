@@ -95,6 +95,16 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 body.live #fab{display:flex}
 #fab .btn{min-height:40px;padding:0 12px;font-size:14px;background:rgba(10,16,22,.85)}
 body.live #camMsg{right:118px}
+#fab{width:96px}#fab>.btn{width:100%;padding:0 6px}
+#mini{display:flex;flex-direction:column;gap:6px}
+.mT{background:rgba(10,16,22,.85);border:2px solid #4cc38a;border-radius:10px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mT+.mT{border-color:var(--acc)}.mT.win{background:rgba(31,58,44,.92)}
+.mT b{font-size:12px;color:var(--mute);font-weight:500}
+.mT .n{font-size:26px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.mT .r{display:flex;gap:4px;width:100%}
+.mT button{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#1f2d3b;color:var(--ink);font:700 14px "Noto Sans KR",sans-serif;cursor:pointer}
+.mT .p{flex:1;background:var(--acc);color:#1b1500;border-color:var(--acc);font-size:16px}
+.mT .m{width:32px;flex:none}
 #score{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
 #score[hidden]{display:none}
 #scTeams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -160,7 +170,8 @@ body.topv #hud figure{display:none}
       <div id="camMsg"></div>
       <div id="fab">
         <button class="btn" id="hTeam">팀 뽑기</button>
-        <button class="btn" id="hScore">점수 기록</button>
+        <div id="mini" aria-label="점수판"></div>
+        <button class="btn" id="hScore">기록·저장</button>
       </div>
       <div id="hud">
         <div class="hrow">
@@ -907,7 +918,9 @@ function drawTop(){
   const samp=[];for(let i=1;i<path.length;i++){const a=T(...path[i-1]),b=T(...path[i]),n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/12));for(let k=0;k<=n;k++)samp.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
   const bpts=bs.map(b=>T(b.x,b.y));
   const tl=T(0,0),br=T(W,H),tx0=Math.min(tl[0],br[0]),tx1=Math.max(tl[0],br[0]),ty0=Math.min(tl[1],br[1]),ty1=Math.max(tl[1],br[1]);
-  const busy=(x,y,w,h)=>samp.filter(p=>p[0]>x-8&&p[0]<x+w+8&&p[1]>y-8&&p[1]<y+h+8).length+bpts.filter(p=>p[0]>x-24&&p[0]<x+w+24&&p[1]>y-24&&p[1]<y+h+24).length*40;
+  // keep the pictures clear of the buttons and scoreboard on the right
+  const fb=$('fab').getBoundingClientRect(),tb0=tv.getBoundingClientRect(),fx=fb.left-tb0.left-6,fy=fb.top-tb0.top-6,fw=fb.width+12,fh=fb.height+12;
+  const busy=(x,y,w,h)=>(fb.width&&x<fx+fw&&x+w>fx&&y<fy+fh&&y+h>fy?1e3:0)+samp.filter(p=>p[0]>x-8&&p[0]<x+w+8&&p[1]>y-8&&p[1]<y+h+8).length+bpts.filter(p=>p[0]>x-24&&p[0]<x+w+24&&p[1]>y-24&&p[1]<y+h+24).length*40;
   const fs=Math.max(12,Math.min(18,bw/26));
   const tag=(t,x,y,col,f)=>{g.font=`700 ${f}px "Noto Sans KR",sans-serif`;g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+f*0.9;g.fillStyle='rgba(10,16,22,.85)';g.beginPath();g.roundRect(x-w/2,y-f*0.75,w,f*1.5,f*0.45);g.fill();g.fillStyle=col;g.fillText(t,x,y+1)};
   // cushion order numbers
@@ -1069,8 +1082,25 @@ try{const t=JSON.parse(localStorage.getItem(SC_KEY)||'null');if(t&&Array.isArray
 const scSave=()=>{try{localStorage.setItem(SC_KEY,JSON.stringify(SC))}catch(e){}};
 const scFresh=()=>SC.s[0]+SC.s[1]+SC.inn===0;
 // a new team draw becomes the teams of the game, unless a game is already under way
-function scAdopt(force){if(TM.last&&(force||scFresh())){SC.teams=[TM.last.t1.slice(),TM.last.t2.slice()];scSave();if(!$('score').hidden)scRender()}}
+function scAdopt(force){if(TM.last&&(force||scFresh())){SC.teams=[TM.last.t1.slice(),TM.last.t2.slice()];scSave();scRender()}}
+// the small scoreboard always on screen: tap +1 straight away
+function scMini(){
+  const M=$('mini');M.textContent='';const tg=SC.target>0?SC.target:null;
+  [0,1].forEach(i=>{
+    const d=document.createElement('div');d.className='mT'+(tg&&SC.s[i]>=tg?' win':'');
+    const b=document.createElement('b');b.textContent=(i+1)+'팀'+(tg?' / '+tg:'');
+    if(SC.teams[i].length)d.title=SC.teams[i].join(', ');
+    const n=document.createElement('div');n.className='n';n.textContent=SC.s[i];n.setAttribute('aria-live','polite');n.setAttribute('aria-label',(i+1)+'팀 '+SC.s[i]+'점');
+    const r=document.createElement('div');r.className='r';
+    const mi=document.createElement('button');mi.className='m';mi.textContent='−';mi.setAttribute('aria-label',(i+1)+'팀 1점 빼기');
+    const pl=document.createElement('button');pl.className='p';pl.textContent='+1';pl.setAttribute('aria-label',(i+1)+'팀 1점 더하기');
+    mi.onclick=()=>{SC.s[i]=Math.max(0,SC.s[i]-1);scSave();scRender()};
+    pl.onclick=()=>{SC.s[i]++;scSave();scRender()};
+    r.append(mi,pl);d.append(b,n,r);M.appendChild(d);
+  });
+}
 function scRender(){
+  scMini();
   const box=$('scTeams');box.textContent='';
   const tg=SC.target>0?SC.target:null;
   [0,1].forEach(i=>{
@@ -1101,6 +1131,7 @@ function scRender(){
     li.append(d,x);L.appendChild(li);
   });
 }
+scMini();
 $('scInnP').onclick=()=>{SC.inn++;scSave();scRender()};
 $('scInnM').onclick=()=>{SC.inn=Math.max(0,SC.inn-1);scSave();scRender()};
 $('scTarget').addEventListener('input',e=>{const v=parseInt(e.target.value,10);SC.target=v>0?v:null;scSave();scRender()});
