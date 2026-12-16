@@ -91,6 +91,25 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 #offScr{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;cursor:pointer}
 #offScr[hidden]{display:none}#offScr b{font-size:24px}#offScr span{color:var(--mute)}
+#fab{display:none;position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:3;flex-direction:column;gap:6px}
+body.live #fab{display:flex}
+#fab .btn{min-height:40px;padding:0 12px;font-size:14px;background:rgba(10,16,22,.85)}
+body.live #camMsg{right:118px}
+#score{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
+#score[hidden]{display:none}
+#scTeams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scT{background:#0f1923;border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.scT:first-child{border-color:#4cc38a}.scT:nth-child(2){border-color:var(--acc)}
+.scT.win{background:#1f3a2c}
+.scT h4{margin:0;font-size:16px}.scT small{min-height:1.4em}
+.scT .n{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.scT .row{flex-wrap:nowrap;width:100%}
+.scT .plus{flex:1;min-height:56px;font-size:22px;font-weight:700}
+.scT .minus{min-width:48px}
+.scT .goal{font-size:13px;color:#4cc38a;font-weight:700;min-height:1.4em}
+#scInn{min-width:2.5em;text-align:center}
+.scHist{gap:6px}.scHist li{display:flex;align-items:center;gap:6px;background:#0f1923;border:1px solid var(--line);border-radius:10px;padding:6px 4px 6px 12px;font-size:14px;line-height:1.45}
+.scHist li div{flex:1}.scHist li button{border:0;background:none;color:var(--mute);font-size:18px;min-width:40px;min-height:40px;cursor:pointer}
 #team{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px 24px}
 #team[hidden]{display:none}
 .tmBox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;width:min(100%,480px);display:flex;flex-direction:column;gap:10px}
@@ -139,6 +158,10 @@ body.topv #hud figure{display:none}
       </div>
       <canvas id="tv" aria-label="위에서 본 당구대: 공 위치, 수구 길, 당점, 두께"></canvas>
       <div id="camMsg"></div>
+      <div id="fab">
+        <button class="btn" id="hTeam">팀 뽑기</button>
+        <button class="btn" id="hScore">점수 기록</button>
+      </div>
       <div id="hud">
         <div class="hrow">
           <canvas id="pip" width="192" height="108" aria-label="작은 카메라 화면"></canvas>
@@ -153,7 +176,6 @@ body.topv #hud figure{display:none}
           <button class="btn" id="hW" aria-pressed="true">수구 흰 공</button>
           <button class="btn" id="hY" aria-pressed="false">수구 노란 공</button>
           <button class="btn" id="hNext">다른 추천</button>
-          <button class="btn" id="hTeam">팀 뽑기</button>
           <button class="btn" id="hOff" style="margin-left:auto;background:#5a1f22;border-color:#8a2c31">끄기</button>
         </div>
       </div>
@@ -179,6 +201,28 @@ body.topv #hud figure{display:none}
           <select id="tmB1" aria-label="첫 번째 선수"></select><span>↔</span><select id="tmB2" aria-label="두 번째 선수"></select>
           <button class="btn" id="tmBanAdd">추가</button>
         </div>
+      </div>
+    </div>
+    <div id="score" class="ov" role="dialog" aria-modal="true" aria-labelledby="scH" hidden>
+      <div class="tmBox">
+        <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+          <h2 id="scH">점수 기록</h2>
+          <button class="btn" id="scClose">닫기</button>
+        </div>
+        <div class="row" style="flex-wrap:nowrap">
+          <label for="scTarget" style="flex:none">목표 점수</label>
+          <input id="scTarget" type="number" inputmode="numeric" min="1" max="200" placeholder="없음">
+        </div>
+        <div id="scTeams"></div>
+        <div class="row" style="justify-content:center;flex-wrap:nowrap">
+          <span>이닝</span><button class="btn" id="scInnM" aria-label="이닝 1 빼기">−</button><b id="scInn" class="big" aria-live="polite">0</b><button class="btn" id="scInnP" aria-label="이닝 1 더하기">+</button>
+        </div>
+        <div class="grid2">
+          <button class="btn pri" id="scSave">경기 저장</button>
+          <button class="btn" id="scNew">새 경기</button>
+        </div>
+        <h3>지난 기록</h3>
+        <ol id="scHist" class="scHist"></ol>
       </div>
     </div>
     <input type="file" id="photo" accept="image/*" capture="environment">
@@ -1003,6 +1047,7 @@ function tmShow(r){
 let tmBusy=false;
 $('tmGo').onclick=()=>{
   if(tmBusy)return;const r=tmDraw(TM.players,TM.bans);
+  if(!r.err){TM.last={t1:r.t1,t2:r.t2};tmSave();scAdopt()}
   if(r.err||matchMedia('(prefers-reduced-motion: reduce)').matches){tmShow(r);$('tmGo').textContent='다시 뽑기';return}
   // a short shuffle before the result
   tmBusy=true;let k=0;
@@ -1017,6 +1062,60 @@ const tmClose=()=>{$('team').hidden=true;$('hTeam').focus()};
 $('tmClose').onclick=tmClose;
 $('team').addEventListener('click',e=>{if(e.target.id==='team')tmClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('team').hidden)tmClose()});
+// ---------- score keeping: two teams (from the last team draw), +1/-1, innings, optional target, saved games ----------
+const SC_KEY='dangu-score';
+let SC={s:[0,0],inn:0,target:null,teams:[[],[]],hist:[]};
+try{const t=JSON.parse(localStorage.getItem(SC_KEY)||'null');if(t&&Array.isArray(t.s)&&Array.isArray(t.hist))SC=Object.assign(SC,t)}catch(e){}
+const scSave=()=>{try{localStorage.setItem(SC_KEY,JSON.stringify(SC))}catch(e){}};
+const scFresh=()=>SC.s[0]+SC.s[1]+SC.inn===0;
+// a new team draw becomes the teams of the game, unless a game is already under way
+function scAdopt(force){if(TM.last&&(force||scFresh())){SC.teams=[TM.last.t1.slice(),TM.last.t2.slice()];scSave();if(!$('score').hidden)scRender()}}
+function scRender(){
+  const box=$('scTeams');box.textContent='';
+  const tg=SC.target>0?SC.target:null;
+  [0,1].forEach(i=>{
+    const d=document.createElement('div');d.className='scT'+(tg&&SC.s[i]>=tg?' win':'');
+    const h=document.createElement('h4');h.textContent=(i+1)+'팀';
+    const m=document.createElement('small');m.textContent=SC.teams[i].join(', ');
+    const n=document.createElement('div');n.className='n';n.textContent=SC.s[i];n.setAttribute('aria-live','polite');n.setAttribute('aria-label',(i+1)+'팀 '+SC.s[i]+'점');
+    const g=document.createElement('div');g.className='goal';g.textContent=tg?(SC.s[i]>=tg?'목표 도달!':(tg-SC.s[i])+'점 남음'):'';
+    const r=document.createElement('div');r.className='row';
+    const mi=document.createElement('button');mi.className='btn minus';mi.textContent='−1';mi.setAttribute('aria-label',(i+1)+'팀 1점 빼기');
+    const pl=document.createElement('button');pl.className='btn pri plus';pl.textContent='+1';pl.setAttribute('aria-label',(i+1)+'팀 1점 더하기');
+    mi.onclick=()=>{SC.s[i]=Math.max(0,SC.s[i]-1);scSave();scRender()};
+    pl.onclick=()=>{SC.s[i]++;scSave();scRender()};
+    r.append(mi,pl);d.append(h,m,n,g,r);box.appendChild(d);
+  });
+  $('scInn').textContent=SC.inn;
+  if(document.activeElement!==$('scTarget'))$('scTarget').value=tg||'';
+  const L=$('scHist');L.textContent='';
+  if(!SC.hist.length){const li=document.createElement('li');li.textContent='아직 저장한 경기가 없습니다.';L.appendChild(li)}
+  SC.hist.forEach((h,k)=>{
+    const li=document.createElement('li'),d=document.createElement('div'),x=document.createElement('button');
+    const w=h.s[0]===h.s[1]?'무승부':(h.s[0]>h.s[1]?'1팀':'2팀')+' 승';
+    const b=document.createElement('b');b.textContent=h.s[0]+' : '+h.s[1]+' · '+w;
+    d.append(b,document.createElement('br'),document.createTextNode(h.date+' · 이닝 '+h.inn),document.createElement('br'),
+      document.createTextNode('1팀 '+(h.teams[0].join(', ')||'-')+' / 2팀 '+(h.teams[1].join(', ')||'-')));
+    x.textContent='×';x.setAttribute('aria-label',h.date+' 기록 지우기');
+    x.onclick=()=>{if(confirm('이 기록을 지울까요? ('+h.date+' '+h.s[0]+' : '+h.s[1]+')')){SC.hist.splice(k,1);scSave();scRender()}};
+    li.append(d,x);L.appendChild(li);
+  });
+}
+$('scInnP').onclick=()=>{SC.inn++;scSave();scRender()};
+$('scInnM').onclick=()=>{SC.inn=Math.max(0,SC.inn-1);scSave();scRender()};
+$('scTarget').addEventListener('input',e=>{const v=parseInt(e.target.value,10);SC.target=v>0?v:null;scSave();scRender()});
+$('scSave').onclick=()=>{
+  if(scFresh())return;
+  const t=new Date(),p=n=>String(n).padStart(2,'0');
+  SC.hist.unshift({date:(t.getMonth()+1)+'/'+t.getDate()+' '+p(t.getHours())+':'+p(t.getMinutes()),s:SC.s.slice(),inn:SC.inn,teams:SC.teams.map(a=>a.slice())});
+  SC.s=[0,0];SC.inn=0;scAdopt(true);scSave();scRender();
+};
+$('scNew').onclick=()=>{if(!scFresh()&&!confirm('지금 점수를 저장하지 않고 0으로 돌릴까요?'))return;SC.s=[0,0];SC.inn=0;scAdopt(true);scSave();scRender()};
+$('hScore').onclick=()=>{if(!SC.teams[0].length&&!SC.teams[1].length)scAdopt(true);scRender();$('score').hidden=false;$('scClose').focus()};
+const scClose=()=>{$('score').hidden=true;$('hScore').focus()};
+$('scClose').onclick=scClose;
+$('score').addEventListener('click',e=>{if(e.target.id==='score')scClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('score').hidden)scClose()});
 $('hW').onclick=()=>$('cw').click();$('hY').onclick=()=>$('cy').click();
 $('hNext').onclick=()=>{
   // look at the table again: if the balls have moved (a shot was played) plan afresh, otherwise show the other shot
