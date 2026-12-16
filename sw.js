@@ -1,6 +1,6 @@
 // 당구냥이: keeps the app on the phone so it opens without a connection.
 // Pages come from the network when it is there (so updates arrive), from the saved copy when it is not.
-const CACHE = 'dangu-v5';
+const CACHE = 'dangu-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
